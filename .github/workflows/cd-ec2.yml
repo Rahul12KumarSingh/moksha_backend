@@ -111,8 +111,14 @@ jobs:
             docker pull "$IMAGE"
 
             if docker ps -a --format '{{.Names}}' | grep -Eq "^${CONTAINER_NAME}$"; then
-              docker stop "$CONTAINER_NAME"
-              docker rm "$CONTAINER_NAME"
+              docker rm -f "$CONTAINER_NAME"
+            fi
+
+            PORT_CONTAINERS="$(docker ps -aq --filter "publish=${APP_PORT}")"
+            if [ -n "$PORT_CONTAINERS" ]; then
+              for ID in $PORT_CONTAINERS; do
+                docker rm -f "$ID" || true
+              done
             fi
 
             if [ -n "$ENV_FILE" ]; then
@@ -128,6 +134,12 @@ jobs:
                 --restart unless-stopped \
                 -p "${APP_PORT}:${APP_PORT}" \
                 "$IMAGE"
+            fi
+
+            sleep 3
+            if [ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER_NAME")" != "true" ]; then
+              docker logs "$CONTAINER_NAME" || true
+              exit 1
             fi
 
             docker image prune -f
