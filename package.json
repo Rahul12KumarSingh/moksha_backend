@@ -1,12 +1,12 @@
 {
-  "name": "auth-microservice",
+  "name": "moksha-backend",
   "version": "1.0.0",
-  "description": "Class-based auth microservice template with repository pattern and swappable data stores.",
+  "description": "moksha-backend version 1.0.0",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "check": "find . -name '*.js' -print0 | xargs -0 -n1 node --check"
+    "check": "find src -name '*.js' -print0 | xargs -0 -n1 node --check && node --check server.js"
   },
   "keywords": [
     "auth",
