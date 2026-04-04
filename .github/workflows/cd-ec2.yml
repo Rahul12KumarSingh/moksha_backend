@@ -91,7 +91,8 @@ jobs:
 
             IMAGE="${{ needs.build_and_push.outputs.deploy_image }}"
             CONTAINER_NAME="${{ secrets.EC2_CONTAINER_NAME }}"
-            APP_PORT="${{ secrets.EC2_APP_PORT }}"
+            HOST_PORT="${{ secrets.EC2_HOST_PORT }}"
+            CONTAINER_PORT="${{ secrets.EC2_CONTAINER_PORT }}"
             ENV_FILE="${{ secrets.EC2_ENV_FILE }}"
             GHCR_USERNAME="${{ secrets.GHCR_USERNAME }}"
             GHCR_PAT="${{ secrets.GHCR_PAT }}"
@@ -100,8 +101,12 @@ jobs:
               CONTAINER_NAME="auth-microservice"
             fi
 
-            if [ -z "$APP_PORT" ]; then
-              APP_PORT="8080"
+            if [ -z "$HOST_PORT" ]; then
+              HOST_PORT="8080"
+            fi
+
+            if [ -z "$CONTAINER_PORT" ]; then
+              CONTAINER_PORT="8080"
             fi
 
             if [ -n "$GHCR_USERNAME" ] && [ -n "$GHCR_PAT" ]; then
@@ -114,11 +119,19 @@ jobs:
               docker rm -f "$CONTAINER_NAME"
             fi
 
-            PORT_CONTAINERS="$(docker ps -aq --filter "publish=${APP_PORT}")"
+            PORT_CONTAINERS="$(docker ps -aq --filter "publish=${HOST_PORT}")"
             if [ -n "$PORT_CONTAINERS" ]; then
               for ID in $PORT_CONTAINERS; do
                 docker rm -f "$ID" || true
               done
+            fi
+
+            if command -v ss >/dev/null 2>&1; then
+              if ss -ltn "( sport = :${HOST_PORT} )" | tail -n +2 | grep -q .; then
+                echo "Host port ${HOST_PORT} is still in use by a non-container process."
+                ss -ltnp "( sport = :${HOST_PORT} )" || true
+                exit 1
+              fi
             fi
 
             if [ -n "$ENV_FILE" ]; then
@@ -126,13 +139,13 @@ jobs:
                 --name "$CONTAINER_NAME" \
                 --restart unless-stopped \
                 --env-file "$ENV_FILE" \
-                -p "${APP_PORT}:${APP_PORT}" \
+                -p "${HOST_PORT}:${CONTAINER_PORT}" \
                 "$IMAGE"
             else
               docker run -d \
                 --name "$CONTAINER_NAME" \
                 --restart unless-stopped \
-                -p "${APP_PORT}:${APP_PORT}" \
+                -p "${HOST_PORT}:${CONTAINER_PORT}" \
                 "$IMAGE"
             fi
 
